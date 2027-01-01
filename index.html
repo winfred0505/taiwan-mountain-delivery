@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>台灣山道送貨 — 6 大經典公路 3D 街機競速</title>
+  <script type="module" crossorigin src="./assets/index-B_dj78Wn.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CgoS1iiY.css">
+</head>
+<body>
+  <div id="stage-shell">
+    <div id="viewport-16x9">
+      <!-- Three.js 3D 畫布 -->
+      <canvas id="game-canvas"></canvas>
+
+      <!-- 各關卡專屬環境視覺遮罩層 -->
+      <div id="lightning-flash" class="fx-layer lightning-flash"></div>
+      <div id="fog-vignette" class="fx-layer fog-vignette"></div>
+      <div id="heat-haze" class="fx-layer heat-haze"></div>
+      <div id="steam-overlay" class="fx-layer steam-overlay"></div>
+      <div id="danger-vignette" class="fx-layer danger-vignette"></div>
+
+      <!-- 武嶺流動廁所：阿伯罵人氣泡（跟隨 3D 投影位置） -->
+      <div id="uncle-bubble" class="uncle-bubble hidden">
+        <span class="uncle-tag">廁所裡的阿伯</span>
+        <span id="uncle-text">開慢一點啦！</span>
+      </div>
+
+      <!-- HUD 疊加層 -->
+      <div id="hud">
+        <!-- 左上：路線盾牌、關卡、進度與倒數計時 -->
+        <div class="hud-panel hud-top-left">
+          <div class="route-row">
+            <span id="route-shield" class="route-shield">台3線</span>
+            <div class="route-info">
+              <div id="stage-title" class="stage-title">第 1 關：台三線載紙箱</div>
+              <div class="progress-wrap">
+                <div id="progress-bar" class="progress-bar"></div>
+              </div>
+              <div class="progress-meta">
+                <span id="distance-text">距離終點 1,350 m</span>
+                <span id="progress-pct">0%</span>
+              </div>
+            </div>
+          </div>
+          <div class="timer-block">
+            <span class="timer-label">剩餘時間</span>
+            <span id="timer-value" class="timer-value">02:32.0</span>
+          </div>
+          <div class="mode-pills">
+            <span id="hud-preset-pill" class="mode-pill">模式：A 原版</span>
+            <span id="hud-bed-pill" class="mode-pill bed">貨斗：標準低擋板</span>
+          </div>
+        </div>
+
+        <!-- 正上方中央：動態過彎提示 -->
+        <div id="turn-banner" class="turn-banner hidden">
+          <div id="turn-arrow" class="turn-arrow">↱</div>
+          <div class="turn-text">
+            <div id="turn-label" class="turn-label">前方右急彎</div>
+            <div id="turn-sub" class="turn-sub">65m・按住 [Space] 甩尾穩貨！</div>
+          </div>
+        </div>
+
+        <!-- 前方障礙／靠左閃／靠右閃 預警橫幅 -->
+        <div id="hazard-banner" class="hazard-banner hidden">
+          <span id="hazard-dir-badge" class="hazard-dir-badge left">⬅ 靠左閃</span>
+          <div class="hazard-text">
+            <div id="hazard-title" class="hazard-title">⚠ 逆向的三寶！</div>
+            <div id="hazard-dist" class="hazard-dist">距離 65 m</div>
+          </div>
+        </div>
+
+        <!-- 閃避成功（Near Miss）連擊加分橫幅 -->
+        <div id="nearmiss-banner" class="nearmiss-banner hidden">
+          <div id="nearmiss-title" class="nearmiss-title">⚡ NEAR MISS ×2</div>
+          <div id="nearmiss-sub" class="nearmiss-sub">驚險閃過 逆向的三寶！ +500 分</div>
+          <div class="nearmiss-bar-track"><div id="nearmiss-bar-fill" class="nearmiss-bar-fill"></div></div>
+        </div>
+
+        <!-- 掉落扣分與預警浮動字 -->
+        <div id="drop-toast" class="drop-toast hidden">貨物滑落！-500 分</div>
+        <div id="score-popup" class="score-popup hidden">-500</div>
+
+        <!-- 屏鵝公路專屬：落山風陣風倒數與風速旗預警 -->
+        <div id="wind-widget" class="hud-panel wind-widget hidden">
+          <div class="wind-head">
+            <span id="wind-flag" class="wind-flag">🚩</span>
+            <span id="wind-status" class="wind-status">落山風：微風</span>
+          </div>
+          <div id="wind-timer" class="wind-timer">陣風倒數 4.5s</div>
+          <div class="wind-bar-track"><div id="wind-bar-fill" class="wind-bar-fill"></div></div>
+        </div>
+
+        <!-- 右上：積分、剩餘貨物與傾倒風險 -->
+        <div id="cargo-panel" class="hud-panel hud-top-right">
+          <div class="score-row">
+            <span class="score-label">送貨積分 <b id="score-mult" class="score-mult">×1.0</b></span>
+            <span id="score-value" class="score-value">6,000</span>
+          </div>
+          <div class="cargo-header">
+            <span id="cargo-label" class="cargo-label">蔬果紙箱</span>
+            <span id="cargo-count" class="cargo-count">12 / 12</span>
+          </div>
+          <div id="cargo-layers" class="cargo-layers">
+            <div class="layer-row" data-layer="2"><span class="layer-tag">頂</span><span class="box-dots"></span></div>
+            <div class="layer-row" data-layer="1"><span class="layer-tag">中</span><span class="box-dots"></span></div>
+            <div class="layer-row" data-layer="0"><span class="layer-tag">底</span><span class="box-dots"></span></div>
+          </div>
+          <div class="stability-wrap">
+            <div class="stability-header">
+              <span>貨物危險度</span>
+              <span id="drift-badge" class="drift-badge">一般過彎</span>
+            </div>
+            <div class="stability-track">
+              <div id="stability-fill" class="stability-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 左下：快捷提示與工具按鈕 -->
+        <div class="hud-bottom-left">
+          <div class="controls-bar">
+            <span><b>WASD/方向鍵</b> 駕駛</span>
+            <span><b>Space</b> 甩尾穩貨</span>
+            <span><b>1/2/3</b> 模式</span>
+            <span><b>C</b> 視角</span>
+            <span><b>R</b> 重來</span>
+            <span><b>M</b> 選關</span>
+          </div>
+          <div class="tool-buttons">
+            <button id="btn-open-menu" class="mini-btn" type="button">🗺 切換關卡 (M)</button>
+            <button id="btn-toggle-balance" class="mini-btn" type="button">⚙ 模式／貨斗／微調</button>
+            <button id="btn-toggle-mute" class="mini-btn" type="button">🔊 音效開</button>
+            <button id="btn-toggle-touch" class="mini-btn" type="button">📱 觸控介面</button>
+            <button id="btn-toggle-lang" class="mini-btn" type="button">🌐 EN</button>
+          </div>
+        </div>
+
+        <!-- 手機橫向觸控介面（自動油門 + 左側轉向 + 右側煞車與甩尾） -->
+        <div id="touch-controls" class="touch-controls hidden">
+          <div class="touch-left">
+            <button id="btn-auto-throttle" class="touch-auto-btn active" type="button">AUTO 油門 ON</button>
+            <div class="touch-pair">
+              <button id="touch-left-btn" class="touch-btn steer" type="button">◀ 左轉</button>
+              <button id="touch-right-btn" class="touch-btn steer" type="button">右轉 ▶</button>
+            </div>
+          </div>
+          <div class="touch-right">
+            <button id="touch-brake-btn" class="touch-btn brake" type="button">🛑 煞車</button>
+            <button id="touch-drift-btn" class="touch-btn drift" type="button">⚡ 甩尾穩貨</button>
+          </div>
+        </div>
+
+        <!-- 右下：街機時速表、檔位與視角 -->
+        <div class="hud-panel hud-bottom-right">
+          <div class="speed-display">
+            <span id="gear-badge" class="gear-badge">1檔</span>
+            <span id="speed-value" class="speed-value">0</span>
+            <span class="speed-unit">km/h</span>
+          </div>
+          <div class="speed-bar-track">
+            <div id="speed-bar-fill" class="speed-bar-fill"></div>
+          </div>
+          <div class="cam-row">
+            <span id="camera-label" class="camera-label">視角：追尾競速視角</span>
+          </div>
+        </div>
+
+        <!-- 可收合的 balance.js 模式、貨斗與即時調參面板 -->
+        <aside id="balance-drawer" class="balance-drawer hidden">
+          <div class="drawer-head">
+            <span>balance.js 手感與貨斗設定</span>
+            <button id="btn-close-balance" class="icon-btn" type="button">✕</button>
+          </div>
+          <div class="drawer-body">
+            <div class="seg-group">
+              <div class="seg-title">駕駛模式（快捷鍵 1 / 2 / 3）</div>
+              <div class="seg-buttons" data-seg="preset">
+                <button type="button" class="seg-btn active" data-preset="A">A 原版</button>
+                <button type="button" class="seg-btn" data-preset="B">B 快跑</button>
+                <button type="button" class="seg-btn" data-preset="C">C 穩貨</button>
+              </div>
+              <div id="preset-desc" class="seg-desc">平衡街機手感，甩尾穩貨效果明顯</div>
+            </div>
+
+            <div class="seg-group">
+              <div class="seg-title">貨斗擋板設定（即時生效）</div>
+              <div class="seg-buttons" data-seg="bed">
+                <button type="button" class="seg-btn active" data-bed="standard">標準低擋板</button>
+                <button type="button" class="seg-btn" data-bed="no_tailgate">拆除尾門</button>
+                <button type="button" class="seg-btn" data-bed="flatbed">全平板</button>
+              </div>
+              <div id="bed-desc" class="seg-desc">左右與尾門完整保護底層，適合標準送貨</div>
+            </div>
+
+            <hr class="drawer-sep" />
+
+            <label>
+              <span>最高時速 <b id="val-maxSpeedKmh">108</b> km/h</span>
+              <input id="rng-maxSpeedKmh" type="range" min="70" max="150" step="2" />
+            </label>
+            <label>
+              <span>轉向靈敏度 <b id="val-turnRate">1.85</b></span>
+              <input id="rng-turnRate" type="range" min="1.1" max="2.8" step="0.05" />
+            </label>
+            <label>
+              <span>甩尾橫擺角度 <b id="val-maxSlipAngleDeg">28</b>°</span>
+              <input id="rng-maxSlipAngleDeg" type="range" min="12" max="45" step="1" />
+            </label>
+            <label>
+              <span>甩尾穩貨係數 <b id="val-stabilizeFactor">0.22</b> (越低越穩)</span>
+              <input id="rng-stabilizeFactor" type="range" min="0.05" max="0.75" step="0.01" />
+            </label>
+            <label>
+              <span>離心靈敏度 <b id="val-lateralForceScale">1.18</b></span>
+              <input id="rng-lateralForceScale" type="range" min="0.6" max="2.0" step="0.04" />
+            </label>
+            <button id="btn-reset-balance" class="reset-btn" type="button">恢復預設（A 原版 + 標準低擋板）</button>
+          </div>
+        </aside>
+      </div>
+
+      <!-- 主選單（6 大關卡自由選擇 + 駕駛模式與貨斗設定） -->
+      <div id="start-overlay" class="overlay">
+        <div class="modal-card menu-card">
+          <div class="menu-top">
+            <div>
+              <div id="menu-badge" class="modal-badge">台灣 6 大經典公路・全程式化 3D 街機送貨</div>
+              <h1 id="menu-title">台灣山道送貨</h1>
+            </div>
+            <div class="menu-top-actions">
+              <button id="btn-menu-lang" class="mini-btn lang-top-btn" type="button">🌐 EN</button>
+              <button id="btn-start" class="primary-btn start-top-btn" type="button">踩油門出發！(Enter)</button>
+            </div>
+          </div>
+
+          <!-- 6 關卡自由選擇網格 -->
+          <div id="stage-grid" class="stage-grid"></div>
+
+          <!-- 駕駛模式與貨斗設定列 -->
+          <div class="start-config-grid">
+            <div class="config-card">
+              <div id="start-preset-title" class="config-title">駕駛模式（A / B / C）</div>
+              <div class="seg-buttons" data-seg="preset">
+                <button type="button" class="seg-btn active" data-preset="A">A 原版</button>
+                <button type="button" class="seg-btn" data-preset="B">B 快跑</button>
+                <button type="button" class="seg-btn" data-preset="C">C 穩貨</button>
+              </div>
+              <div id="start-preset-desc" class="seg-desc">平衡街機手感，甩尾穩貨效果明顯</div>
+            </div>
+            <div class="config-card">
+              <div id="start-bed-title" class="config-title">貨斗擋板設定</div>
+              <div class="seg-buttons" data-seg="bed">
+                <button type="button" class="seg-btn active" data-bed="standard">標準低擋板</button>
+                <button type="button" class="seg-btn" data-bed="no_tailgate">拆除尾門</button>
+                <button type="button" class="seg-btn" data-bed="flatbed">全平板</button>
+              </div>
+              <div id="start-bed-desc" class="seg-desc">左右與尾門完整保護底層，適合標準送貨</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 完賽 / 失敗結算畫面 -->
+      <div id="result-overlay" class="overlay hidden">
+        <div class="modal-card">
+          <div id="result-badge" class="modal-badge">送貨完成！</div>
+          <h2 id="result-title">成功抵達終點</h2>
+          <div id="result-stars" class="stars">★★★</div>
+          <div class="result-badges-row">
+            <span id="badge-collision" class="res-pill clean">🛡 無碰撞完美駕駛</span>
+            <span id="badge-new-record" class="res-pill record hidden">🏆 刷新個人最佳紀錄！</span>
+          </div>
+          <div class="result-stats">
+            <div class="stat-item">
+              <span id="lbl-stat-score" class="stat-label">總積分</span>
+              <span id="stat-score" class="stat-val accent">7,240</span>
+            </div>
+            <div class="stat-item">
+              <span id="lbl-stat-cargo" class="stat-label">送達貨物</span>
+              <span id="stat-cargo" class="stat-val">12 / 12</span>
+            </div>
+            <div class="stat-item">
+              <span id="lbl-stat-time" class="stat-label">使用時間</span>
+              <span id="stat-time" class="stat-val">01:18.4</span>
+            </div>
+            <div class="stat-item">
+              <span id="lbl-stat-speed" class="stat-label">最高時速</span>
+              <span id="stat-speed" class="stat-val">104 km/h</span>
+            </div>
+          </div>
+          <div class="boss-box">
+            <div id="boss-label" class="boss-label">📞 老闆來電嗆聲</div>
+            <p id="result-comment" class="result-comment"></p>
+          </div>
+          <button id="btn-export-png" class="share-btn" type="button">📸 匯出追焦成績單 PNG</button>
+          <div class="result-actions">
+            <button id="btn-restart" class="primary-btn" type="button">再跑一次本關 (R)</button>
+            <button id="btn-result-menu" class="secondary-btn" type="button">回主選單選關 (M)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
