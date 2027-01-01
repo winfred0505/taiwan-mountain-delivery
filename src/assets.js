@@ -27,6 +27,11 @@ const MODEL_PATHS = {
   utility_pole: './models/utility_pole.glb',
   pine_tree: './models/pine_tree.glb',
   palm_tree: './models/palm_tree.glb',
+  tung_tree: './models/tung_tree.glb',
+  acacia_tree: './models/acacia_tree.glb',
+  casuarina_tree: './models/casuarina_tree.glb',
+  bush_cluster: './models/bush_cluster.glb',
+  grass_clump: './models/grass_clump.glb',
 };
 
 class AssetLibrary {
@@ -101,8 +106,9 @@ class AssetLibrary {
    * @param {string} key 模型鍵名
    * @param {THREE.Matrix4[]} matrices 每個實例的世界變換矩陣陣列
    * @param {boolean} castShadow 是否投射陰影（大量背景樹建議關閉以保 60 FPS）
+   * @param {object} [options] 進階選項：{ colors?: THREE.Color[], colorTargetNames?: string[], onMaterial?: (mat, meshName) => void }
    */
-  createInstancedGroup(key, matrices, castShadow = false) {
+  createInstancedGroup(key, matrices, castShadow = false, options = null) {
     const src = this.models[key];
     if (!src || !matrices || matrices.length === 0) return null;
 
@@ -114,7 +120,15 @@ class AssetLibrary {
     src.traverse((obj) => {
       if (!obj.isMesh || !obj.geometry) return;
       const localMat = new THREE.Matrix4().multiplyMatrices(rootInv, obj.matrixWorld);
-      const inst = new THREE.InstancedMesh(obj.geometry, obj.material, matrices.length);
+      let mat = obj.material;
+      if (options && (options.onMaterial || options.colors)) {
+        mat = Array.isArray(mat) ? mat.map((m) => m.clone()) : mat.clone();
+        if (options.onMaterial) {
+          if (Array.isArray(mat)) mat.forEach((m) => options.onMaterial(m, obj.name || ''));
+          else options.onMaterial(mat, obj.name || '');
+        }
+      }
+      const inst = new THREE.InstancedMesh(obj.geometry, mat, matrices.length);
       inst.castShadow = castShadow;
       inst.receiveShadow = true;
 
@@ -123,6 +137,20 @@ class AssetLibrary {
         inst.setMatrixAt(i, tempMat);
       }
       inst.instanceMatrix.needsUpdate = true;
+
+      if (options && options.colors && options.colors.length === matrices.length) {
+        const meshName = (obj.name || '').toLowerCase();
+        const shouldColor =
+          !options.colorTargetNames ||
+          options.colorTargetNames.some((n) => meshName.includes(n.toLowerCase()));
+        if (shouldColor) {
+          for (let i = 0; i < matrices.length; i++) {
+            inst.setColorAt(i, options.colors[i]);
+          }
+          if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+        }
+      }
+
       group.add(inst);
     });
 

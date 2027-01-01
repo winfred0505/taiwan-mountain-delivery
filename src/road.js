@@ -5032,8 +5032,44 @@ export class MountainRoad {
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
 
-    // 1. 建立相思樹 InstancedMesh（1 樹幹 + 3 錯落不規則傘狀樹冠，共 4 draw calls）
-    if (acaciaList.length > 0) {
+    // 1. 建立相思樹 InstancedMesh（優先使用 Sculta 精雕平滑相思樹 GLB + 樹冠風動）
+    if (acaciaList.length > 0 && ASSETS.has('acacia_tree')) {
+      const beiyiUniforms = this.beiyiShaderUniforms;
+      const acaciaMats = acaciaList.map((t) => {
+        dummy.position.copy(t.pos);
+        dummy.rotation.set(t.leanX, t.rotY, t.leanZ);
+        dummy.scale.set(t.scaleW * 1.15, t.scaleH * 1.15, t.scaleW * 1.15);
+        dummy.updateMatrix();
+        return dummy.matrix.clone();
+      });
+      const acaciaPalette = [0xdbe8d2, 0xe8f0d8, 0xf2f5d5, 0xc8dcc8, 0xf5f2d0, 0xd4e2cf];
+      const acaciaColors = acaciaList.map((t) =>
+        new THREE.Color(acaciaPalette[Math.floor(t.tint * acaciaPalette.length)])
+      );
+      const acaciaGroup = ASSETS.createInstancedGroup('acacia_tree', acaciaMats, true, {
+        colors: acaciaColors,
+        colorTargetNames: ['foliage'],
+        onMaterial: (mat, meshName) => {
+          if (meshName.toLowerCase().includes('foliage')) {
+            mat.onBeforeCompile = (shader) => {
+              shader.uniforms.uBeiyiTime = beiyiUniforms.uBeiyiTime;
+              shader.vertexShader = shader.vertexShader
+                .replace('#include <common>', '#include <common>\nuniform float uBeiyiTime;')
+                .replace(
+                  '#include <begin_vertex>',
+                  `#include <begin_vertex>
+                  float instPhase = instanceMatrix[3][0] * 0.17 + instanceMatrix[3][2] * 0.13;
+                  float swayAmt = max(0.0, position.y - 2.2) * 0.048;
+                  transformed.x += sin(uBeiyiTime * 1.45 + instPhase) * swayAmt;
+                  transformed.z += cos(uBeiyiTime * 1.15 + instPhase * 1.3) * swayAmt * 0.75;`
+                );
+            };
+            mat.customProgramCacheKey = () => 'beiyi_acacia_glb_sway';
+          }
+        },
+      });
+      if (acaciaGroup) this.group.add(acaciaGroup);
+    } else if (acaciaList.length > 0) {
       const cnt = acaciaList.length;
       const trunkGeom = new THREE.CylinderGeometry(0.16, 0.30, 3.2, 6);
       trunkGeom.translate(0, 1.6, 0);
@@ -5119,8 +5155,24 @@ export class MountainRoad {
       this.group.add(trunkInst, crownMainInst, crownSubAInst, crownSubBInst);
     }
 
-    // 2. 建立低矮灌木叢 InstancedMesh（1 draw call）
-    if (shrubList.length > 0) {
+    // 2. 建立低矮灌木叢 InstancedMesh（優先使用 Sculta 平滑有機灌木叢 GLB）
+    if (shrubList.length > 0 && ASSETS.has('bush_cluster')) {
+      const shrubPalette = [0x2d5a27, 0x3b6e2c, 0x487a32, 0x264d24, 0x568236];
+      const shrubMats = [];
+      const shrubColors = [];
+      shrubList.forEach((sh) => {
+        dummy.position.set(sh.pos.x, sh.pos.y - 0.18 * sh.sy, sh.pos.z);
+        dummy.rotation.set(0, sh.rotY, 0);
+        dummy.scale.set(sh.sx * 0.92, sh.sy * 0.95, sh.sz * 0.92);
+        dummy.updateMatrix();
+        shrubMats.push(dummy.matrix.clone());
+        shrubColors.push(new THREE.Color(shrubPalette[Math.floor(sh.tint * shrubPalette.length)]));
+      });
+      const shrubGroup = ASSETS.createInstancedGroup('bush_cluster', shrubMats, false, {
+        colors: shrubColors,
+      });
+      if (shrubGroup) this.group.add(shrubGroup);
+    } else if (shrubList.length > 0) {
       const shrubGeom = new THREE.DodecahedronGeometry(0.95, 0);
       const shrubMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
       const shrubInst = new THREE.InstancedMesh(shrubGeom, shrubMat, shrubList.length);
@@ -5142,8 +5194,18 @@ export class MountainRoad {
       this.group.add(shrubInst);
     }
 
-    // 3. 建立芒草叢 InstancedMesh（綠葉基部＋銀白／米金芒花穗，共 2 draw calls）
-    if (grassList.length > 0) {
+    // 3. 建立芒草叢 InstancedMesh（優先使用 Sculta 彎曲弧面芒草叢 GLB）
+    if (grassList.length > 0 && ASSETS.has('grass_clump')) {
+      const grassMats = grassList.map((g) => {
+        dummy.position.copy(g.pos);
+        dummy.rotation.set(g.lean * 0.5, g.rotY, g.lean);
+        dummy.scale.set(g.scaleW * 1.15, g.scaleH * 1.08, g.scaleW * 1.15);
+        dummy.updateMatrix();
+        return dummy.matrix.clone();
+      });
+      const grassGroup = ASSETS.createInstancedGroup('grass_clump', grassMats, false);
+      if (grassGroup) this.group.add(grassGroup);
+    } else if (grassList.length > 0) {
       const cnt = grassList.length;
       const baseGeom = new THREE.ConeGeometry(0.46, 1.05, 5);
       baseGeom.translate(0, 0.52, 0);
@@ -5731,8 +5793,41 @@ export class MountainRoad {
       this.group.add(trunkInst, crownInst);
     }
 
-    // 2. 建立靠海側木麻黃防風林（低矮順風傾斜多層針葉樹冠，InstancedMesh）
-    if (casuarinaList.length > 0) {
+    // 2. 建立靠海側木麻黃防風林（優先使用 Sculta 順風有機木麻黃 GLB + GPU 風擺）
+    if (casuarinaList.length > 0 && ASSETS.has('casuarina_tree')) {
+      const casPalette = [0xd4ead8, 0xe2f2df, 0xc4dfd0, 0xebf5e2];
+      const casMats = [];
+      const casColors = [];
+      casuarinaList.forEach((c) => {
+        basisMat.makeBasis(c.right, c.up, c.forward.clone().negate());
+        leanMat.makeRotationZ(-c.leanAngle * 0.55);
+        basisMat.multiply(leanMat);
+        finalQuat.setFromRotationMatrix(basisMat);
+
+        dummy.position.copy(c.pos);
+        dummy.quaternion.copy(finalQuat);
+        dummy.scale.set(c.scaleW * 1.05, c.scaleH * 1.08, c.scaleW * 1.05);
+        dummy.updateMatrix();
+        casMats.push(dummy.matrix.clone());
+        casColors.push(new THREE.Color(casPalette[Math.floor(c.tint * casPalette.length)]));
+      });
+      const casGroup = ASSETS.createInstancedGroup('casuarina_tree', casMats, true, {
+        colors: casColors,
+        colorTargetNames: ['foliage'],
+        onMaterial: (mat, meshName) => {
+          if (meshName.toLowerCase().includes('foliage')) {
+            this._attachPingeWindSway(mat, {
+              heightRef: 3.4,
+              bendX: 0.72,
+              pressY: 0.34,
+              flutterFreq: 7.2,
+              cacheId: 'casuarina_glb',
+            });
+          }
+        },
+      });
+      if (casGroup) this.group.add(casGroup);
+    } else if (casuarinaList.length > 0) {
       const cnt = casuarinaList.length;
       const tGeom = new THREE.CylinderGeometry(0.11, 0.22, 2.2, 5);
       tGeom.translate(0, 1.1, 0);
@@ -5799,8 +5894,33 @@ export class MountainRoad {
       this.group.add(pInst);
     }
 
-    // 4. 建立靠山側草坡低矮灌木叢（InstancedMesh）
-    if (hillShrubList.length > 0) {
+    // 4. 建立靠山側草坡低矮灌木叢（優先使用 Sculta 平滑有機灌木叢 GLB + GPU 風擺）
+    if (hillShrubList.length > 0 && ASSETS.has('bush_cluster')) {
+      const hillPalette = [0x3d7335, 0x4c853b, 0x5b9442, 0x33632e, 0x6ca149];
+      const hillMats = [];
+      const hillColors = [];
+      hillShrubList.forEach((sh) => {
+        dummy.position.set(sh.pos.x, sh.pos.y - 0.16 * sh.sy, sh.pos.z);
+        dummy.rotation.set(0, sh.rotY, 0);
+        dummy.scale.set(sh.sx * 0.92, sh.sy * 0.95, sh.sz * 0.92);
+        dummy.updateMatrix();
+        hillMats.push(dummy.matrix.clone());
+        hillColors.push(new THREE.Color(hillPalette[Math.floor(sh.tint * hillPalette.length)]));
+      });
+      const hillGroup = ASSETS.createInstancedGroup('bush_cluster', hillMats, true, {
+        colors: hillColors,
+        onMaterial: (mat) => {
+          this._attachPingeWindSway(mat, {
+            heightRef: 1.4,
+            bendX: 0.32,
+            pressY: 0.16,
+            flutterFreq: 8.2,
+            cacheId: 'hill_shrub_glb',
+          });
+        },
+      });
+      if (hillGroup) this.group.add(hillGroup);
+    } else if (hillShrubList.length > 0) {
       const sGeom = new THREE.DodecahedronGeometry(0.95, 0);
       const hillMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
       this._attachPingeWindSway(hillMat, { heightRef: 1.4, bendX: 0.32, pressY: 0.16, flutterFreq: 8.2, cacheId: 'hill_shrub' });
@@ -6679,8 +6799,26 @@ export class MountainRoad {
       this.group.add(debInst);
     }
 
-    // 4. 靠海側野生芒草叢 InstancedMesh（葉基＋銀白芒穗）
-    if (grassList.length > 0) {
+    // 4. 靠海側野生芒草叢 InstancedMesh（優先使用 Sculta 彎曲弧面芒草叢 GLB）
+    if (grassList.length > 0 && ASSETS.has('grass_clump')) {
+      const grassMats = grassList.map((g) => {
+        dummy.position.copy(g.pos);
+        dummy.rotation.set(g.lean * 0.4, g.rotY, g.lean);
+        dummy.scale.set(g.scaleW * 1.05, g.scaleH * 1.0, g.scaleW * 1.05);
+        dummy.updateMatrix();
+        return dummy.matrix.clone();
+      });
+      const grassGroup = ASSETS.createInstancedGroup('grass_clump', grassMats, false, {
+        onMaterial: (mat, meshName) => {
+          if (meshName.toLowerCase().includes('blade')) {
+            mat.color.setHex(0x243429);
+          } else {
+            mat.color.setHex(0x94a3b8);
+          }
+        },
+      });
+      if (grassGroup) this.group.add(grassGroup);
+    } else if (grassList.length > 0) {
       const cnt = grassList.length;
       const baseGeom = new THREE.ConeGeometry(0.42, 0.95, 5);
       baseGeom.translate(0, 0.47, 0);
@@ -7482,8 +7620,24 @@ export class MountainRoad {
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
 
-    // 1. 階梯狀茶園灌木帶 InstancedMesh
-    if (teaList.length > 0) {
+    // 1. 階梯狀茶園灌木帶 InstancedMesh（優先使用 Sculta 平滑有機茶叢 GLB）
+    if (teaList.length > 0 && ASSETS.has('bush_cluster')) {
+      const teaPalette = [0x35532c, 0x466334, 0x587139, 0x2d4827, 0x677a3c];
+      const teaMats = [];
+      const teaColors = [];
+      teaList.forEach((t) => {
+        dummy.position.set(t.pos.x, t.pos.y - 0.14 * t.sy, t.pos.z);
+        dummy.rotation.set(0, t.yaw, 0);
+        dummy.scale.set(t.sx * 0.86, t.sy * 0.82, t.sz * 0.86);
+        dummy.updateMatrix();
+        teaMats.push(dummy.matrix.clone());
+        teaColors.push(new THREE.Color(teaPalette[Math.floor(t.tint * teaPalette.length)]));
+      });
+      const teaGroup = ASSETS.createInstancedGroup('bush_cluster', teaMats, true, {
+        colors: teaColors,
+      });
+      if (teaGroup) this.group.add(teaGroup);
+    } else if (teaList.length > 0) {
       const tGeom = new THREE.DodecahedronGeometry(0.75, 0);
       const tMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0.0, flatShading: true });
       const tInst = new THREE.InstancedMesh(tGeom, tMat, teaList.length);
@@ -7523,8 +7677,25 @@ export class MountainRoad {
       this.group.add(bInst);
     }
 
-    // 3. 盛開白色花冠的油桐樹（樹幹 + 翠綠下冠 + 雪白油桐花冠，共 3 draw calls）
-    if (tungList.length > 0) {
+    // 3. 盛開白色花冠的油桐樹（優先使用 Sculta 精雕分岔平滑油桐樹 GLB）
+    if (tungList.length > 0 && ASSETS.has('tung_tree')) {
+      const tungPalette = [0xdbe8d4, 0xe8f2dc, 0xcfdfcb, 0xf2f4db];
+      const tungMats = [];
+      const tungColors = [];
+      tungList.forEach((t) => {
+        dummy.position.copy(t.pos);
+        dummy.rotation.set(0, t.rotY, 0);
+        dummy.scale.set(t.scaleW * 1.12, t.scaleH * 1.12, t.scaleW * 1.12);
+        dummy.updateMatrix();
+        tungMats.push(dummy.matrix.clone());
+        tungColors.push(new THREE.Color(tungPalette[Math.floor(t.tint * tungPalette.length)]));
+      });
+      const tungGroup = ASSETS.createInstancedGroup('tung_tree', tungMats, true, {
+        colors: tungColors,
+        colorTargetNames: ['foliage'],
+      });
+      if (tungGroup) this.group.add(tungGroup);
+    } else if (tungList.length > 0) {
       const cnt = tungList.length;
       const trunkGeom = new THREE.CylinderGeometry(0.16, 0.28, 3.6, 6); trunkGeom.translate(0, 1.8, 0);
       const leafGeom = new THREE.DodecahedronGeometry(1.85, 0);
