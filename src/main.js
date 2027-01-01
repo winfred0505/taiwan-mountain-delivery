@@ -506,11 +506,14 @@ class MountainDeliveryGame {
 
     this.loadStage(STAGES[0].id, false);
 
-    // 非同步預載 Sculta / Bob 四引擎精雕 GLB 模型，就緒後無縫升級小發財車與貨物外觀
+    // 非同步預載全部 16 組 Sculta / Bob 四引擎精雕 GLB 模型，就緒後無縫升級車輛、貨物、人物與整條山道場景
     ASSETS.preloadAll().then(() => {
       this.truck.upgradeWithGLB();
+      this.road.rebuild(this.currentStage);
       if (this.gameState === 'ready') {
         this.freight.reset(this.currentStage.cargoType);
+        this.traffic.reset();
+        this.roadEvents.reset();
       }
     });
 
@@ -529,6 +532,7 @@ class MountainDeliveryGame {
 
     this._handleResize();
     window.addEventListener('resize', () => this._handleResize());
+    window.addEventListener('orientationchange', () => setTimeout(() => this._handleResize(), 120));
     requestAnimationFrame((t) => this._loop(t));
   }
 
@@ -833,6 +837,15 @@ class MountainDeliveryGame {
 
   /** 統一檢查所有交通車輛與路邊障礙的碰撞與 Near Miss 閃避連擊 */
   _checkHazardsAndNearMiss(dt) {
+    // 5 種干擾改為「增加運送時間」（秒數依阻擋程度區分）
+    const TIME_DELAY_MAP = {
+      pilgrimage_bus: 12,    // 慢速進香專車：被龐大車隊擋住最拖時間 (+12s)
+      oncoming_car: 8,       // 對向來車：會車被迫減速讓道 (+8s)
+      tricycle_kid: 6,       // 騎三輪車的小孩：禮讓小朋友慢行 (+6s)
+      cyclist: 5,            // 單車族：等對向淨空再超車 (+5s)
+      street_racer_moto: 4,  // 重機飆仔：被壓車逼車嚇到收油門 (+4s)
+    };
+
     const allHazards = [
       ...this.traffic.getActiveEntities(),
       ...this.roadEvents.getActiveEntities(),
@@ -851,7 +864,7 @@ class MountainDeliveryGame {
       const collideL = h.halfLength + truckHalfL;
       const collideW = h.halfWidth + truckHalfW;
 
-      // 1. 碰撞判定
+      // 1. 碰撞 / 受阻判定
       if (!h.hit && absDs < collideL && absDLat < collideW) {
         h.hit = true;
         this.hadCollision = true;
@@ -859,15 +872,26 @@ class MountainDeliveryGame {
         this.nearMissTimer = 0;
         this.nearMissDisplayTimer = 0;
 
-        const pushSign = dLat >= 0 ? -1 : 1; // 撞到後對貨斗施加劇烈側向衝擊
-        this.truck.guardrailShock += pushSign * 8.5;
-        this.truck.speed *= 0.48;
-        this.impactShake = 1.15;
-        this.audio.playHornCrash();
+        const delaySec = TIME_DELAY_MAP[h.type];
+        if (delaySec) {
+          // 改為「增加運送時間」（剩餘時間減少、耗時增加，且不重摔貨物）
+          this.timeRemaining = Math.max(0, this.timeRemaining - delaySec);
+          this.timeElapsed += delaySec;
+          this.truck.speed *= 0.68;
+          this.impactShake = 0.45;
+          this.audio.playHornCrash();
+          this.ui.showTimeDelay(delaySec, h.label);
+        } else {
+          const pushSign = dLat >= 0 ? -1 : 1;
+          this.truck.guardrailShock += pushSign * 5.2;
+          this.truck.speed *= 0.54;
+          this.impactShake = 0.95;
+          this.audio.playHornCrash();
 
-        const pen = Math.round(400 * mult);
-        this.score = Math.max(0, this.score - pen);
-        this.ui.showDropPenalty(pen, `💥 擦撞「${h.label}」！扣除 ${pen} 分（連擊中斷）`);
+          const pen = Math.round(400 * mult);
+          this.score = Math.max(0, this.score - pen);
+          this.ui.showDropPenalty(pen, `💥 擦撞「${h.label}」！扣除 ${pen} 分（連擊中斷）`);
+        }
         continue;
       }
 

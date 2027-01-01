@@ -479,11 +479,23 @@ export class GameUI {
     this.toastTimer = 2.0;
     this.popupTimer = 1.05;
     this.flashTimer = 0.45;
+    this.el.dropToast.classList.remove('time-delay');
     this.el.dropToast.textContent = customMsg || `-${penaltyPoints}`;
     this.el.dropToast.classList.remove('hidden');
     this.el.scorePopup.textContent = `-${penaltyPoints}`;
     this.el.scorePopup.classList.remove('hidden');
     this.el.cargoPanel.classList.add('penalty-flash');
+  }
+
+  /** 遇上對向來車／進香專車／三輪車小孩／單車族／重機飆仔時顯示「增加運送時間」提示 */
+  showTimeDelay(delaySec, targetLabel) {
+    this.toastTimer = 2.2;
+    this.popupTimer = 1.15;
+    this.el.dropToast.classList.add('time-delay');
+    this.el.dropToast.textContent = `⏱ 遇上「${targetLabel}」受阻！運送時間 +${delaySec} 秒`;
+    this.el.dropToast.classList.remove('hidden');
+    this.el.scorePopup.textContent = `-${delaySec}s`;
+    this.el.scorePopup.classList.remove('hidden');
   }
 
   showUncleBubble(text, worldPos) {

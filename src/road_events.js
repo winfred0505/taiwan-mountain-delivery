@@ -8,9 +8,14 @@
  */
 
 import * as THREE from 'three';
+import { ASSETS } from './assets.js';
 
-/** 程式化路邊買菜阿嬤＋菜籃推車 */
+/** 程式化／Bob 精雕路邊買菜阿嬤＋菜籃推車 */
 function buildGrannyMesh() {
+  if (ASSETS.has('granny_shopper')) {
+    const built = ASSETS.clone('granny_shopper', false);
+    if (built) return { mesh: built.mesh };
+  }
   const grp = new THREE.Group();
   const shirtMat = new THREE.MeshLambertMaterial({ color: 0xa855f7 }); // 花紫上衣
   const pantsMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
@@ -49,8 +54,18 @@ function buildGrannyMesh() {
   return { mesh: grp };
 }
 
-/** 程式化放閃的情侶（牽手＋頭頂浮動粉紅愛心） */
+/** 程式化／Bob 精雕放閃的情侶（牽手舉自拍棒＋頭頂浮動粉紅愛心） */
 function buildCoupleMesh() {
+  if (ASSETS.has('couple_selfie')) {
+    const built = ASSETS.clone('couple_selfie', false);
+    if (built) {
+      let heart = null;
+      built.mesh.traverse((obj) => {
+        if (obj.name === 'heart') heart = obj;
+      });
+      return { mesh: built.mesh, heart };
+    }
+  }
   const grp = new THREE.Group();
   const skinMat = new THREE.MeshLambertMaterial({ color: 0xfdba74 });
   const pinkMat = new THREE.MeshLambertMaterial({ color: 0xec4899 });
@@ -83,8 +98,12 @@ function buildCoupleMesh() {
   return { mesh: grp, heart };
 }
 
-/** 程式化騎三輪車的小孩 */
+/** 程式化／Bob 精雕騎三輪車的小孩 */
 function buildTricycleKidMesh() {
+  if (ASSETS.has('tricycle_kid')) {
+    const built = ASSETS.clone('tricycle_kid', false);
+    if (built) return { mesh: built.mesh };
+  }
   const grp = new THREE.Group();
   const trikeMat = new THREE.MeshLambertMaterial({ color: 0xef4444 });
   const tireMat = new THREE.MeshLambertMaterial({ color: 0x111827 });

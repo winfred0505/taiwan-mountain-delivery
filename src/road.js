@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { BALANCE } from './balance.js';
 import { STAGES } from './stages.js';
+import { ASSETS } from './assets.js';
 
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
 
@@ -544,13 +545,37 @@ export class MountainRoad {
     this.group.add(railMesh);
 
     const postStep = this.stage.features.catEyes ? 3 : 4;
+    const isCatEyes = Boolean(this.stage.features.catEyes);
+
+    // 若已載入 Sculta H 型鍍鋅護欄立柱 GLB（且非蘇花夜路雙色貓眼石模式），以 GPU InstancedMesh 批次生成
+    if (!isCatEyes && ASSETS.has('guardrail_post')) {
+      const matrices = [];
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < N; i += postStep) {
+        const s = this.samples[i];
+        const yaw = Math.atan2(s.forward.x, s.forward.z);
+        for (const side of [-1, 1]) {
+          const p = s.position.clone().addScaledVector(s.right, side * (railOffset + 0.06));
+          dummy.position.copy(p);
+          dummy.rotation.set(0, yaw + (side > 0 ? Math.PI / 2 : -Math.PI / 2), 0);
+          dummy.scale.setScalar(1);
+          dummy.updateMatrix();
+          matrices.push(dummy.matrix.clone());
+        }
+      }
+      const instGroup = ASSETS.createInstancedGroup('guardrail_post', matrices, false);
+      if (instGroup) {
+        this.group.add(instGroup);
+        return;
+      }
+    }
+
     const postCount = Math.floor(N / postStep) * 2;
     const postGeom = new THREE.BoxGeometry(0.14, 0.92, 0.14);
     const postMat = new THREE.MeshLambertMaterial({ color: 0x6b7280 });
     const postInst = new THREE.InstancedMesh(postGeom, postMat, postCount);
 
     // 蘇花夜路使用超顯眼發光雙色貓眼石反光導標！
-    const isCatEyes = Boolean(this.stage.features.catEyes);
     const reflGeom = isCatEyes
       ? new THREE.BoxGeometry(0.24, 0.24, 0.14)
       : new THREE.BoxGeometry(0.16, 0.16, 0.08);
@@ -787,6 +812,11 @@ export class MountainRoad {
     const signGeom = new THREE.BoxGeometry(1.1, 1.1, 0.12);
     const signPoleGeom = new THREE.CylinderGeometry(0.06, 0.06, 2.1, 6);
 
+    const chevronMatrices = [];
+    const poleMatrices = [];
+    const mirrorMatrices = [];
+    const dummy = new THREE.Object3D();
+
     for (let i = 15; i < this.sampleCount - 25; i += 7) {
       const s = this.samples[i];
       if (Math.abs(s.curvature) < 0.0115) continue;
@@ -794,10 +824,21 @@ export class MountainRoad {
       const isRightTurn = s.curvature > 0;
       const outerSide = isRightTurn ? -1 : 1;
       const pos = s.position.clone().addScaledVector(s.right, outerSide * (this.guardrailOffset + 0.75));
+      const yaw = Math.atan2(s.forward.x, s.forward.z);
+
+      if (ASSETS.has('chevron_sign')) {
+        dummy.position.copy(pos);
+        // Sculta 箭頭預設朝右 >，左彎旋轉 180 度變 <
+        dummy.rotation.set(0, yaw + (isRightTurn ? Math.PI : 0), 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        chevronMatrices.push(dummy.matrix.clone());
+        continue;
+      }
 
       const holder = new THREE.Group();
       holder.position.copy(pos);
-      holder.rotation.y = Math.atan2(s.forward.x, s.forward.z);
+      holder.rotation.y = yaw;
 
       const pole = new THREE.Mesh(signPoleGeom, poleMat);
       pole.position.y = 1.05;
@@ -812,33 +853,57 @@ export class MountainRoad {
       this.group.add(holder);
     }
 
+    if (chevronMatrices.length > 0) {
+      const inst = ASSETS.createInstancedGroup('chevron_sign', chevronMatrices, false);
+      if (inst) this.group.add(inst);
+    }
+
     const utilityPoleGeom = new THREE.CylinderGeometry(0.14, 0.2, 8.2, 6);
     const crossArmGeom = new THREE.BoxGeometry(1.8, 0.14, 0.14);
 
     for (let i = 18; i < this.sampleCount - 20; i += 24) {
       const s = this.samples[i];
       const pos = s.position.clone().addScaledVector(s.right, -(this.guardrailOffset + 1.4));
+      const yaw = Math.atan2(s.forward.x, s.forward.z);
 
-      const poleGrp = new THREE.Group();
-      poleGrp.position.copy(pos);
-      poleGrp.rotation.y = Math.atan2(s.forward.x, s.forward.z);
+      if (ASSETS.has('utility_pole')) {
+        dummy.position.copy(pos);
+        dummy.rotation.set(0, yaw, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        poleMatrices.push(dummy.matrix.clone());
+      } else {
+        const poleGrp = new THREE.Group();
+        poleGrp.position.copy(pos);
+        poleGrp.rotation.y = yaw;
 
-      const pole = new THREE.Mesh(utilityPoleGeom, woodPoleMat);
-      pole.position.y = 4.0;
-      poleGrp.add(pole);
+        const pole = new THREE.Mesh(utilityPoleGeom, woodPoleMat);
+        pole.position.y = 4.0;
+        poleGrp.add(pole);
 
-      const arm = new THREE.Mesh(crossArmGeom, poleMat);
-      arm.position.y = 7.4;
-      poleGrp.add(arm);
+        const arm = new THREE.Mesh(crossArmGeom, poleMat);
+        arm.position.y = 7.4;
+        poleGrp.add(arm);
 
-      this.group.add(poleGrp);
+        this.group.add(poleGrp);
+      }
 
       if (Math.abs(s.curvature) > 0.012) {
         const mSide = s.curvature > 0 ? -1 : 1;
         const mPos = s.position.clone().addScaledVector(s.right, mSide * (this.guardrailOffset + 0.65));
+
+        if (ASSETS.has('convex_mirror')) {
+          dummy.position.copy(mPos);
+          dummy.rotation.set(0, yaw + Math.PI, 0);
+          dummy.scale.setScalar(1);
+          dummy.updateMatrix();
+          mirrorMatrices.push(dummy.matrix.clone());
+          continue;
+        }
+
         const mGrp = new THREE.Group();
         mGrp.position.copy(mPos);
-        mGrp.rotation.y = Math.atan2(s.forward.x, s.forward.z);
+        mGrp.rotation.y = yaw;
 
         const mPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.0, 6), mirrorRimMat);
         mPole.position.y = 1.5;
@@ -857,6 +922,15 @@ export class MountainRoad {
         this.group.add(mGrp);
       }
     }
+
+    if (poleMatrices.length > 0) {
+      const inst = ASSETS.createInstancedGroup('utility_pole', poleMatrices, false);
+      if (inst) this.group.add(inst);
+    }
+    if (mirrorMatrices.length > 0) {
+      const inst = ASSETS.createInstancedGroup('convex_mirror', mirrorMatrices, false);
+      if (inst) this.group.add(inst);
+    }
   }
 
   _buildTreesAndScenery() {
@@ -872,7 +946,11 @@ export class MountainRoad {
       for (let k = 0; k < 2; k++) {
         const seed = i * 17 + k * 53;
         const side = k === 0 ? -1 : 1;
-        const distFromEdge = 2.8 + rand(seed) * 18.0;
+        // 屏鵝公路右側為海岸坡，限制椰子樹種在緊鄰公路的海岸防風林草坡（絕不種到海面上）
+        const isCoastSeaSide = this.stage.treeType === 'palm' && side > 0;
+        const distFromEdge = isCoastSeaSide
+          ? 2.2 + rand(seed) * 3.4
+          : 2.8 + rand(seed) * 18.0;
         const offset = side * (halfW + distFromEdge);
         const slopeH = side < 0 ? distFromEdge * 0.45 : -distFromEdge * 0.42;
         const pos = s.position
@@ -905,8 +983,35 @@ export class MountainRoad {
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
 
-    // 屏鵝公路專屬：被落山風吹歪的椰子樹＋路旁芒草剪影
+    // 屏鵝公路專屬：被落山風吹歪的 Bob 弧形椰子樹＋路旁芒草剪影
     if (this.stage.treeType === 'palm') {
+      if (ASSETS.has('palm_tree')) {
+        const palmMats = [];
+        const grassGeom = new THREE.ConeGeometry(0.55, 2.1, 4);
+        const grassMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0, flatShading: true });
+        const grassInst = new THREE.InstancedMesh(grassGeom, grassMat, count);
+
+        placements.forEach((t, idx) => {
+          dummy.position.set(t.pos.x, t.pos.y - 0.1, t.pos.z);
+          dummy.rotation.set(0, t.rotY * 0.25, 0);
+          dummy.scale.setScalar(t.scale);
+          dummy.updateMatrix();
+          palmMats.push(dummy.matrix.clone());
+
+          dummy.position.set(t.pos.x - 1.2, t.pos.y + 0.9, t.pos.z + 0.8);
+          dummy.rotation.set(0, t.rotY, -0.65);
+          dummy.scale.setScalar(0.8 + t.tint * 0.6);
+          dummy.updateMatrix();
+          grassInst.setMatrixAt(idx, dummy.matrix);
+        });
+        grassInst.instanceMatrix.needsUpdate = true;
+        const palmInst = ASSETS.createInstancedGroup('palm_tree', palmMats, false);
+        if (palmInst) {
+          this.group.add(palmInst, grassInst);
+          return;
+        }
+      }
+
       const trunkGeom = new THREE.CylinderGeometry(0.16, 0.28, 5.2, 5);
       const trunkMat = new THREE.MeshLambertMaterial({ color: 0x8d6e63 });
       const trunkInst = new THREE.InstancedMesh(trunkGeom, trunkMat, count);
@@ -947,7 +1052,23 @@ export class MountainRoad {
       return;
     }
 
-    // 一般／高山針葉樹與闊葉樹
+    // 一般／高山針葉樹：優先使用 Bob 4 層錯落高山杉木 GLB 進行 GPU Instancing！
+    if (ASSETS.has('pine_tree')) {
+      const treeMats = placements.map((t) => {
+        dummy.position.set(t.pos.x, t.pos.y - 0.15, t.pos.z);
+        dummy.rotation.set(0, t.rotY, 0);
+        dummy.scale.setScalar(t.scale);
+        dummy.updateMatrix();
+        return dummy.matrix.clone();
+      });
+      const pineInst = ASSETS.createInstancedGroup('pine_tree', treeMats, false);
+      if (pineInst) {
+        this.group.add(pineInst);
+        return;
+      }
+    }
+
+    // 一般／高山針葉樹與闊葉樹（fallback）
     const trunkGeom = new THREE.CylinderGeometry(0.22, 0.34, 2.2, 5);
     const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b4f3a });
     const trunkInst = new THREE.InstancedMesh(trunkGeom, trunkMat, count);

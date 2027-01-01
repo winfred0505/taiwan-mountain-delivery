@@ -456,6 +456,11 @@ html, body {
   transition: opacity 0.2s ease;
 }
 
+.drop-toast.time-delay {
+  background: rgba(217, 119, 6, 0.96);
+  border-color: rgba(254, 240, 138, 0.85);
+}
+
 .drop-toast.hidden { opacity: 0; }
 
 .score-popup {
@@ -1039,4 +1044,247 @@ html, body {
   min-width: 118px;
   background: rgba(2, 132, 199, 0.82);
   border-color: #7dd3fc;
+}
+
+/* =========================================================
+   響應式版面適配（手機直向 / 手機橫向 / 平板全滿版無裁切）
+   ========================================================= */
+@media (max-width: 1024px), (max-height: 620px) {
+  #stage-shell {
+    width: 100vw;
+    height: 100dvh;
+  }
+
+  /* 行動裝置與平板改為 100vw × 100dvh 全滿版，不再硬鎖 16:9 導致裁切 */
+  #viewport-16x9 {
+    width: 100vw;
+    height: 100dvh;
+    aspect-ratio: auto;
+    box-shadow: none;
+  }
+
+  #hud {
+    padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+             max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+
+  /* 行動裝置隱藏佔空間的鍵盤提示列 */
+  .controls-bar {
+    display: none;
+  }
+
+  .hud-panel {
+    padding: 7px 10px;
+    border-radius: 10px;
+  }
+
+  .hud-top-left {
+    top: max(8px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    width: min(215px, 44vw);
+  }
+
+  .route-shield {
+    min-width: 42px;
+    height: 34px;
+    font-size: 11px;
+  }
+
+  .stage-title {
+    font-size: 11.5px;
+    margin-bottom: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .timer-value {
+    font-size: 18px;
+  }
+
+  .mode-pills {
+    gap: 4px;
+    margin-top: 4px;
+  }
+
+  .mode-pill {
+    font-size: 10px;
+    padding: 2px 4px;
+  }
+
+  .hud-top-right {
+    top: max(8px, env(safe-area-inset-top));
+    right: max(8px, env(safe-area-inset-right));
+    width: min(195px, 42vw);
+  }
+
+  .score-value, .cargo-count {
+    font-size: 16px;
+  }
+
+  .score-label, .cargo-label {
+    font-size: 11px;
+  }
+
+  .wind-widget {
+    top: 138px;
+    left: max(8px, env(safe-area-inset-left));
+    width: 170px;
+    padding: 6px 9px;
+  }
+
+  .turn-banner {
+    top: max(8px, env(safe-area-inset-top));
+    padding: 5px 10px;
+    gap: 7px;
+  }
+
+  .turn-arrow {
+    width: 30px;
+    height: 30px;
+    font-size: 20px;
+  }
+
+  .turn-label { font-size: 12.5px; }
+  .turn-sub { font-size: 10px; }
+
+  .hazard-banner {
+    top: 64px;
+    padding: 4px 10px;
+    max-width: min(300px, 68vw);
+  }
+
+  .hazard-dir-badge { font-size: 11.5px; padding: 3px 7px; }
+  .hazard-title { font-size: 12px; }
+  .hazard-dist { font-size: 10px; }
+
+  .drop-toast {
+    top: 112px;
+    font-size: 12px;
+    padding: 5px 12px;
+    white-space: nowrap;
+  }
+
+  .hud-bottom-left {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    left: max(8px, env(safe-area-inset-left));
+  }
+
+  .tool-buttons {
+    flex-wrap: wrap;
+    gap: 5px;
+    max-width: 66vw;
+  }
+
+  .mini-btn {
+    padding: 4px 7px;
+    font-size: 11px;
+  }
+
+  .hud-bottom-right {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    right: max(8px, env(safe-area-inset-right));
+    width: 145px;
+  }
+
+  .speed-value { font-size: 28px; }
+  .gear-badge { font-size: 10.5px; padding: 2px 5px; }
+  .cam-row { font-size: 10px; margin-top: 3px; }
+
+  /* 觸控按鈕位置調整：位於底部工具列與時速表上方，絕不重疊 */
+  .touch-controls {
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    bottom: 76px;
+  }
+
+  .touch-btn {
+    min-width: 78px;
+    height: 56px;
+    font-size: 13px;
+    border-radius: 12px;
+  }
+
+  .touch-btn.drift {
+    min-width: 96px;
+  }
+
+  /* 主選單與結算畫面可捲動，絕不切掉任何卡片或按鈕 */
+  .overlay {
+    padding: 10px;
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+
+  .modal-card, .menu-card {
+    width: min(96vw, 820px);
+    max-height: none;
+    margin: auto 0;
+    padding: 14px 14px;
+  }
+
+  .menu-top {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .menu-top h1 { font-size: 20px; }
+  .start-top-btn { padding: 8px 16px !important; font-size: 13.5px !important; }
+
+  .stage-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+  }
+
+  .stage-card {
+    padding: 8px 9px;
+  }
+
+  .sc-name { font-size: 12px; }
+  .sc-desc { font-size: 10px; }
+
+  .balance-drawer {
+    left: 8px;
+    bottom: 52px;
+    width: min(290px, 86vw);
+    max-height: 62dvh;
+  }
+}
+
+/* 手機直向窄螢幕專屬微調 (<= 560px) */
+@media (max-width: 560px) {
+  .stage-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .start-config-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .result-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .turn-banner {
+    top: 126px;
+  }
+
+  .hazard-banner {
+    top: 178px;
+  }
+
+  .drop-toast {
+    top: 226px;
+  }
+
+  .touch-controls {
+    bottom: 84px;
+  }
+
+  .touch-btn {
+    min-width: 68px;
+    height: 54px;
+    font-size: 12px;
+  }
 }

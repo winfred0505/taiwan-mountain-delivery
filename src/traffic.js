@@ -10,6 +10,7 @@
  */
 
 import * as THREE from 'three';
+import { ASSETS } from './assets.js';
 
 function createBusSignTexture() {
   const c = document.createElement('canvas');
@@ -156,8 +157,19 @@ function buildPilgrimageBusMesh(busSignTex) {
   return { mesh: grp, roofLightMat: goldMat };
 }
 
-/** 程式化單車族（公路車＋亮色車衣騎士） */
+/** 程式化／Bob 精雕單車族（公路車＋亮色車衣騎士） */
 function buildCyclistMesh(jerseyHex) {
+  if (ASSETS.has('cyclist')) {
+    const built = ASSETS.clone('cyclist', true);
+    if (built) {
+      built.mesh.traverse((obj) => {
+        if (obj.isMesh && obj.name === 'jersey' && obj.material && obj.material.color) {
+          obj.material.color.setHex(jerseyHex);
+        }
+      });
+      return { mesh: built.mesh };
+    }
+  }
   const grp = new THREE.Group();
   const frameMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
   const tireMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
@@ -193,8 +205,12 @@ function buildCyclistMesh(jerseyHex) {
   return { mesh: grp };
 }
 
-/** 程式化重機飆仔 */
+/** 程式化／Bob 精雕重機飆仔 */
 function buildRacerMotoMesh() {
+  if (ASSETS.has('racer_moto')) {
+    const built = ASSETS.clone('racer_moto', false);
+    if (built) return { mesh: built.mesh };
+  }
   const grp = new THREE.Group();
   const redMat = new THREE.MeshLambertMaterial({ color: 0xef4444 });
   const darkMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });

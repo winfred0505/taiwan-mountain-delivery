@@ -451,12 +451,12 @@ export class FreightSystem {
 
     this._spawnBurst(worldPos, [0xff4500, 0xfacc15, 0xef4444, 0x334155], 18, false);
 
-    // 範圍震波衝擊：猛烈震飛或劇烈晃動車上剩餘瓦斯桶，製造連鎖危機！
+    // 範圍震波衝擊：適度搖晃車上剩餘瓦斯桶（保留連鎖緊張感但不會一次震光）
     for (const item of this.items) {
       if (item.state !== 'on_bed') continue;
       const dir = Math.random() > 0.5 ? 1 : -1;
-      item.tiltRollVel += dir * (3.8 + item.slot.layer * 2.2);
-      item.velX += -dir * (1.8 + item.slot.layer * 1.1);
+      item.tiltRollVel += dir * (2.1 + item.slot.layer * 1.15);
+      item.velX += -dir * (1.0 + item.slot.layer * 0.65);
     }
   }
 
@@ -567,7 +567,7 @@ export class FreightSystem {
             baseY: floorY + 0.39 + layer * 0.78,
             baseZ: zs[r],
             belowSlotId: layer === 0 ? -1 : r * 2 + c,
-            leverage: layer === 0 ? 1.15 : 1.95,
+            leverage: layer === 0 ? 0.95 : 1.48,
           };
           this._addItem({
             slot,
@@ -623,7 +623,7 @@ export class FreightSystem {
           baseY: floorY + built.halfHeight,
           baseZ: zs[r],
           belowSlotId: -1,
-          leverage: 1.92, // 超高重心！
+          leverage: 1.48, // 高重心但保留合理容錯
         };
         this._addItem({
           slot,
@@ -650,7 +650,7 @@ export class FreightSystem {
           baseY: floorY + 0.18 + layer * 0.28,
           baseZ: -0.25,
           belowSlotId: layer === 0 ? -1 : (layer - 1) * 2 + c,
-          leverage: 1.1 + layer * 0.45,
+          leverage: 0.92 + layer * 0.28,
         };
         this._addItem({
           slot,
@@ -840,10 +840,10 @@ export class FreightSystem {
     let windLateralAcc = 0;
     const windStrength = envState.windStrength || 0;
     const windDir = envState.windDirection || 1;
-    if (this.cargoType === 'banquet_set' && windStrength > 0.3) {
+    if (this.cargoType === 'banquet_set' && windStrength > 0.35) {
       const speedKmh = Math.abs(this.truck.speed * 3.6);
-      const speedFactor = THREE.MathUtils.clamp(speedKmh / 52, 0.25, 1.9);
-      windLateralAcc = windDir * windStrength * 8.6 * speedFactor * (isDrifting ? 0.35 : 1.0);
+      const speedFactor = THREE.MathUtils.clamp(speedKmh / 62, 0.2, 1.55);
+      windLateralAcc = windDir * windStrength * 5.6 * speedFactor * (isDrifting ? 0.28 : 1.0);
     }
 
     const totalLatAcc = effectiveLatG * fCfg.lateralForceScale + this.truck.guardrailShock + windLateralAcc;
@@ -857,43 +857,41 @@ export class FreightSystem {
     let onBedCount = 0;
     let maxDanger = 0;
 
-    // === 特例 A：北宜烈日大湯鍋（液體 Slosh 慣性延遲物理） ===
+    // === 特例 A：北宜烈日大湯鍋（液體 Slosh 慣性延遲物理，調降過敏度） ===
     if (this.cargoType === 'soup_pots') {
       let totalSoup = 0;
       const latDrive =
-        (effectiveLatG * fCfg.lateralForceScale * 0.78 + this.truck.guardrailShock * 1.15);
+        effectiveLatG * fCfg.lateralForceScale * 0.56 + this.truck.guardrailShock * 0.82;
       const lonDrive =
-        (this.truck.longitudinalG * 0.68 + this.truck.roadSlopeSin * 6.5) *
-        (isDrifting ? 0.35 : 1.0);
+        (this.truck.longitudinalG * 0.42 + this.truck.roadSlopeSin * 3.8) *
+        (isDrifting ? 0.3 : 1.0);
 
       for (const pot of this.items) {
-        // 二階慣性延遲振盪器（低阻尼讓湯汁急加減速或過彎時延遲反覆激盪！）
-        const stiffness = 10.5;
-        const damping = isDrifting ? 5.8 : 1.65;
+        const stiffness = 12.0;
+        const damping = isDrifting ? 6.4 : 2.5;
         pot.sloshVelX += (latDrive - pot.sloshX * stiffness - pot.sloshVelX * damping) * dt;
         pot.sloshVelZ += (lonDrive - pot.sloshZ * stiffness - pot.sloshVelZ * damping) * dt;
         pot.sloshX += pot.sloshVelX * dt;
         pot.sloshZ += pot.sloshVelZ * dt;
 
         const sloshMag = Math.hypot(pot.sloshX, pot.sloshZ);
-        pot.danger = THREE.MathUtils.clamp(sloshMag / 0.85, 0, 1);
+        pot.danger = THREE.MathUtils.clamp(sloshMag / 0.96, 0, 1);
         if (pot.danger > maxDanger) maxDanger = pot.danger;
 
-        // 晃動過大時滾湯四濺！扣湯量、扣分並冒出白煙遮擋視野
-        if (sloshMag > 0.76 && pot.soupLevel > 0) {
-          const loss = (sloshMag - 0.70) * 26.0 * dt;
+        if (sloshMag > 0.92 && pot.soupLevel > 0) {
+          const loss = (sloshMag - 0.86) * 14.0 * dt;
           pot.soupLevel = Math.max(0, pot.soupLevel - loss);
-          this.steamObscure = Math.min(0.88, this.steamObscure + dt * 1.15);
+          this.steamObscure = Math.min(0.72, this.steamObscure + dt * 0.85);
 
           if (this.splashCooldown <= 0) {
-            this.splashCooldown = 0.42;
-            events.soupSplashPenalty += 120;
+            this.splashCooldown = 0.65;
+            events.soupSplashPenalty += 100;
             this.truck.cargoAnchor.updateMatrixWorld(true);
             const wp = new THREE.Vector3();
             pot.mesh.getWorldPosition(wp);
             wp.y += 0.3;
             this._spawnBurst(wp, [0xd97706, 0xfef08a, 0xf97316], 8, false);
-            this._spawnBurst(wp, [0xffffff, 0xf1f5f9], 8, true); // 滾燙白煙蒸氣！
+            this._spawnBurst(wp, [0xffffff, 0xf1f5f9], 7, true);
           }
         }
 
@@ -924,14 +922,15 @@ export class FreightSystem {
           }
         }
 
-        // === 特例 B：蘇花夜路滿車活雞受驚跳車判定 ===
+        // === 特例 B：蘇花夜路滿車活雞受驚跳車判定（適度放寬門檻） ===
         if (this.cargoType === 'chickens') {
-          const hardBrake = Math.max(0, -this.truck.longitudinalG - 7.5);
-          const shakeStress = Math.max(0, absLatAcc - 4.2) + hardBrake * 0.95 + Math.abs(this.truck.guardrailShock) * 0.6;
-          if (shakeStress > 0.2 && !isDrifting) {
-            item.panic = Math.min(1.05, item.panic + shakeStress * (0.09 + (item.id % 3) * 0.025) * dt);
+          const hardBrake = Math.max(0, -this.truck.longitudinalG - 10.5);
+          const shakeStress =
+            Math.max(0, absLatAcc - 6.2) + hardBrake * 0.65 + Math.abs(this.truck.guardrailShock) * 0.45;
+          if (shakeStress > 0.25 && !isDrifting) {
+            item.panic = Math.min(1.05, item.panic + shakeStress * (0.055 + (item.id % 3) * 0.015) * dt);
           } else {
-            item.panic = Math.max(0, item.panic - (isDrifting ? 0.55 : 0.24) * dt);
+            item.panic = Math.max(0, item.panic - (isDrifting ? 0.65 : 0.32) * dt);
           }
           item.danger = item.panic;
           if (item.danger > maxDanger) maxDanger = item.danger;
@@ -952,7 +951,7 @@ export class FreightSystem {
         const lev = item.slot.leverage;
         // 武嶺流動廁所額外受坡度與顛簸影響
         const slopeExtra =
-          this.cargoType === 'porta_potty' ? Math.abs(this.truck.roadSlopeSin) * 14.0 : 0;
+          this.cargoType === 'porta_potty' ? Math.abs(this.truck.roadSlopeSin) * 7.5 : 0;
 
         const effectiveExcess = Math.max(0, absLatAcc * lev + slopeExtra * 0.25 - fCfg.safeLateralG);
         const forceSign = Math.sign(totalLatAcc || (item.slot.col === 0 ? -1 : 1));
