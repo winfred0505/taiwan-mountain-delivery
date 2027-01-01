@@ -59,13 +59,8 @@ html, body {
 }
 
 .heat-haze {
-  background: linear-gradient(180deg, rgba(254, 215, 170, 0.12) 0%, rgba(251, 146, 60, 0.04) 55%, rgba(253, 186, 116, 0.18) 100%);
-  animation: heatShimmer 1.6s ease-in-out infinite alternate;
-}
-
-@keyframes heatShimmer {
-  from { transform: translateY(0px) scaleY(1); filter: contrast(1.02); }
-  to { transform: translateY(-2px) scaleY(1.012); filter: contrast(1.08); }
+  /* 改由 WebGL ShaderPass 精準控制遠方路面熱浪扭曲，此處僅保留極微弱高溫空氣色調且不做全畫面縮放晃動 */
+  background: linear-gradient(180deg, rgba(186, 218, 244, 0.08) 0%, rgba(254, 240, 215, 0.02) 48%, rgba(255, 255, 255, 0.0) 100%);
 }
 
 .steam-overlay {

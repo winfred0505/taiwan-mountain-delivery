@@ -72,18 +72,23 @@ export class KeiTruckDriver {
     this.reset();
   }
 
-  /** 程式化建立 Low-poly 台灣藍色小發財車 */
+  /** 程式化建立 Low-poly 台灣藍色小發財車（真實 PBR 清漆反光烤漆） */
   _buildTruckMesh() {
-    const bluePaint = new THREE.MeshStandardMaterial({
+    const bluePaint = new THREE.MeshPhysicalMaterial({
       color: 0x1565c0,
-      roughness: 0.38,
-      metalness: 0.18,
-      flatShading: true,
+      roughness: 0.22,
+      metalness: 0.34,
+      clearcoat: 0.95,
+      clearcoatRoughness: 0.10,
+      envMapIntensity: 1.45,
     });
-    const darkBlueTrim = new THREE.MeshStandardMaterial({
+    const darkBlueTrim = new THREE.MeshPhysicalMaterial({
       color: 0x0d47a1,
-      roughness: 0.5,
-      flatShading: true,
+      roughness: 0.26,
+      metalness: 0.30,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.14,
+      envMapIntensity: 1.3,
     });
     const bedFloorMat = new THREE.MeshStandardMaterial({
       color: 0x475569,
@@ -274,12 +279,49 @@ export class KeiTruckDriver {
     });
   }
 
-  /** 載入 Sculta 精雕小發財車英雄車頭 GLB 後無縫升級外觀 */
+  /** 載入 Sculta 精雕小發財車英雄車頭 GLB 後無縫升級為真實清漆反光車漆與發光頭燈 */
   upgradeWithGLB() {
     if (this.glbCabMesh || !ASSETS.has('kei_truck_cab')) return;
-    const built = ASSETS.clone('kei_truck_cab', false);
+    const built = ASSETS.clone('kei_truck_cab', true);
     if (!built) return;
     this.glbCabMesh = built.mesh;
+
+    // 將 GLB 內的車漆、玻璃、鍍鉻與頭燈升級為高反光 MeshPhysicalMaterial 與 HDR 發光頭燈
+    this.glbCabMesh.traverse((obj) => {
+      if (!obj.isMesh || !obj.material) return;
+      const matName = (obj.material.name || '').toLowerCase();
+      if (matName.includes('veryca_blue')) {
+        obj.material = new THREE.MeshPhysicalMaterial({
+          color: 0x1565c0,
+          metalness: 0.35,
+          roughness: 0.20,
+          clearcoat: 0.96,
+          clearcoatRoughness: 0.08,
+          envMapIntensity: 1.5,
+        });
+      } else if (matName.includes('tinted_glass')) {
+        obj.material = new THREE.MeshPhysicalMaterial({
+          color: 0x60a5fa,
+          metalness: 0.18,
+          roughness: 0.06,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.05,
+          envMapIntensity: 1.8,
+        });
+      } else if (matName.includes('headlight')) {
+        obj.material = new THREE.MeshStandardMaterial({
+          color: 0xfffbeb,
+          emissive: 0xfef08a,
+          emissiveIntensity: 2.2,
+          roughness: 0.1,
+        });
+      } else if (matName.includes('chrome')) {
+        obj.material.metalness = 0.96;
+        obj.material.roughness = 0.10;
+        obj.material.envMapIntensity = 1.8;
+      }
+    });
+
     this.bodyGroup.add(this.glbCabMesh);
     this.proceduralCabGroup.visible = false;
   }

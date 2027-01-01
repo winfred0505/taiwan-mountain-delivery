@@ -270,7 +270,7 @@ export class RoadEventsManager {
           ev.lateralOffset = ev.baseLat + Math.sin(this.clock * 2.8) * 0.65;
         }
       } else if (ev.type === 'rockfall_zone' && ev.rocks) {
-        // 玩家逼近 95m 時，巨石從空中／山壁轟隆砸下路面！
+        // 玩家逼近 95m 時才現身並從山壁上方轟隆砸下路面（避免未觸發時懸浮空中！）
         if (!ev.fallTriggered && distAhead > 0 && distAhead < 95) {
           ev.fallTriggered = true;
           triggers.rockfallCrash = true;
@@ -280,6 +280,8 @@ export class RoadEventsManager {
         }
         const dropHeight = (1 - ev.fallAnim) * (1 - ev.fallAnim) * 14.0;
         ev.rocks.forEach((r) => {
+          r.mesh.visible = ev.fallTriggered;
+          if (!ev.fallTriggered) return;
           r.mesh.position.y = r.basePos.y + dropHeight;
           if (ev.fallAnim < 1) {
             r.mesh.rotation.x += 5 * dt;
